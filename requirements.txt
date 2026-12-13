@@ -1,0 +1,6 @@
+Flask
+Flask-Login
+Werkzeug
+PyPDF2
+reportlab
+PyMuPDF
