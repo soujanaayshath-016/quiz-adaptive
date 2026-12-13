@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit Question{% else %}Add Question{% endif %} | Adaptive Quiz{% endblock %}
+
+{% block content %}
+<section class="card question-form-card">
+    <p class="eyebrow">Teacher question bank</p>
+    <h1>{% if is_edit %}Edit question{% else %}Add a question{% endif %}</h1>
+    <p class="muted">Subject: <strong>{{ subject }}</strong></p>
+    <form method="post">
+        <label for="module_number">Module</label>
+        <select id="module_number" name="module_number" required>
+            {% for module in modules %}
+                <option value="{{ module }}" {% if form_data.get('module_number')|string == module|string %}selected{% endif %}>Module {{ module }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="topic">Topic</label>
+        <input id="topic" name="topic" value="{{ form_data.get('topic', '') }}" required>
+
+        <label for="difficulty">Difficulty</label>
+        <select id="difficulty" name="difficulty" required>
+            {% for difficulty in difficulties %}
+                <option value="{{ difficulty }}" {% if form_data.get('difficulty') == difficulty %}selected{% endif %}>{{ difficulty }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="question_type">Question type</label>
+        <select id="question_type" name="question_type" required>
+            {% for question_type in question_types %}
+                <option value="{{ question_type }}" {% if form_data.get('question_type', question.question_type if question else 'theory') == question_type %}selected{% endif %}>
+                    {{ question_type|title }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <label for="question">Question</label>
+        <textarea id="question" name="question" rows="3" required>{{ form_data.get('question', '') }}</textarea>
+
+        {% for index in range(1, 5) %}
+            {% set option_key = 'option' ~ index %}
+            <label for="{{ option_key }}">Option {{ index }}</label>
+            <input id="{{ option_key }}" name="{{ option_key }}" value="{{ form_data.get(option_key, '') }}" required>
+        {% endfor %}
+
+        <label for="correct_answer">Correct answer</label>
+        <select id="correct_answer" name="correct_answer" required>
+            {% for index in range(1, 5) %}
+                {% set option_key = 'option' ~ index %}
+                <option value="{{ option_key }}" {% if form_data.get('correct_answer') == option_key %}selected{% endif %}>
+                    Option {{ index }}{% if form_data.get(option_key) %}: {{ form_data.get(option_key) }}{% endif %}
+                </option>
+            {% endfor %}
+        </select>
+
+        <label for="explanation">Explanation</label>
+        <textarea id="explanation" name="explanation" rows="3" required>{{ form_data.get('explanation', '') }}</textarea>
+
+        <button type="submit">{% if is_edit %}Save changes{% else %}Add and publish{% endif %}</button>
+    </form>
+    <a class="back-link" href="{{ url_for('teacher_dashboard') }}">Back to dashboard</a>
+</section>
+{% endblock %}

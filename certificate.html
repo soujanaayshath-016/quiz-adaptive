@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Certificate | Adaptive Quiz{% endblock %}
+{% block main_class %}container dashboard-container{% endblock %}
+
+{% block content %}
+<section class="card certificate-card">
+    <div class="certificate-inner">
+        <p class="eyebrow">Certificate of Achievement</p>
+        <div class="certificate-emblem" aria-hidden="true">✦</div>
+        <p class="certificate-project">{{ project_name }}</p>
+        <h1>Certificate</h1>
+        <p>This certificate is proudly presented to</p>
+        <h2>{{ student.name }}</h2>
+        {% if student.usn %}<p class="muted">{{ student.usn }}</p>{% endif %}
+        <p>For successful completion of <strong>{{ subject }}</strong></p>
+        <p>with an overall score of <strong>{{ certificate_progress.overall_percent }}%</strong></p>
+
+        <table class="certificate-module-table">
+            <thead>
+                <tr><th>Module</th><th>Score</th></tr>
+            </thead>
+            <tbody>
+                {% for module in certificate_progress.modules %}
+                    <tr>
+                        <td>Module {{ module.module_number }}</td>
+                        <td>{{ module.percentage }}%</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <p class="certificate-award-line">
+            Awarded for achieving {{ certificate_progress.overall_percent }}% overall in {{ subject }}.
+        </p>
+        <div class="certificate-signature-row">
+            <div><span>{{ certificate_progress.completion_date|format_datetime if certificate_progress.completion_date else "—" }}</span><small>Completion date</small></div>
+            <div class="certificate-signature"><span>Quiz Adaptive</span><small>Learning platform</small></div>
+        </div>
+    </div>
+</section>
+<div class="certificate-actions">
+    {% if teacher_view %}
+        <a class="btn btn-outline-primary" href="{{ url_for('teacher_dashboard') }}">Back to teacher dashboard</a>
+    {% else %}
+        <a class="btn btn-outline-primary" href="{{ url_for('student_dashboard') }}">Back to dashboard</a>
+    {% endif %}
+    <button class="btn btn-primary theme-button" type="button" onclick="window.print()">Print / Save PDF</button>
+</div>
+{% endblock %}

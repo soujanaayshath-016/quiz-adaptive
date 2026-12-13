@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz Results | Adaptive Quiz{% endblock %}
+
+{% block content %}
+<section class="card quiz-result-card">
+    <p class="eyebrow">Quiz complete · {{ attempt.subject }} · Module {{ attempt.module_number }}</p>
+    <h1>Your result</h1>
+    <div class="score-display">
+        {{ attempt.score }}{% if attempt.total %}<span> / {{ attempt.total }}</span>{% endif %}
+    </div>
+    {% if attempt.total %}
+        <p class="muted">Score: {{ "%.1f"|format((attempt.score / attempt.total) * 100) }}%</p>
+    {% else %}
+        <p class="muted">This is a historical attempt recorded before question-level scores were available.</p>
+    {% endif %}
+
+    <div class="topic-result-grid">
+        <section>
+            <h2>Strong topics</h2>
+            {% if strong_topics %}
+                <ul>{% for item in strong_topics %}<li>{{ item.topic }} — {{ "%.0f"|format(item.accuracy) }}%</li>{% endfor %}</ul>
+            {% else %}
+                <p class="muted">Keep practicing to identify your strongest topics.</p>
+            {% endif %}
+        </section>
+        <section>
+            <h2>Topics to improve</h2>
+            {% if weak_topics %}
+                <ul>{% for item in weak_topics %}<li>{{ item.topic }} — {{ "%.0f"|format(item.accuracy) }}%</li>{% endfor %}</ul>
+            {% else %}
+                <p class="muted">No weak topics identified in this attempt.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="study-next">
+        <h2>What to study next</h2>
+        {% if weak_topics %}
+            <p>Review {{ weak_topics|map(attribute='topic')|join(', ') }} in Module {{ attempt.module_number }}.</p>
+        {% else %}
+            <p>Continue with the next module or try another quiz to reinforce your progress.</p>
+        {% endif %}
+        {% if notes %}
+            <ul class="note-list">
+                {% for note in notes %}
+                    <li>
+                        <span>{{ note.pdf_filename.split('_', 1)[1] if '_' in note.pdf_filename else note.pdf_filename }}</span>
+                        <span class="note-actions">
+                            <a href="{{ url_for('student_pdf', note_id=note.id) }}" target="_blank" rel="noopener">View notes</a>
+                            <a href="{{ url_for('student_pdf', note_id=note.id, download=1) }}">Download</a>
+                        </span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+    <a class="button-link" href="{{ url_for('student_subjects') }}">Back to subjects</a>
+</section>
+{% endblock %}

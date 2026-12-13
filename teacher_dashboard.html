@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}Teacher Dashboard | Adaptive Quiz{% endblock %}
+{% block main_class %}container dashboard-container{% endblock %}
+
+{% block content %}
+<section class="dashboard-heading">
+    <div>
+        <p class="eyebrow">Teacher dashboard</p>
+        <h1>{{ subject }}</h1>
+        <p class="muted mb-0">Your dashboard and notes are limited to your assigned subject.</p>
+    </div>
+    <div class="dashboard-actions">
+        <a class="btn btn-primary theme-button" href="{{ url_for('upload_pdf') }}">Upload module PDF</a>
+    </div>
+</section>
+
+<section class="row g-3 metric-grid" aria-label="Class overview">
+    <div class="col-12 col-sm-6 col-xl-4">
+        <article class="card metric-card h-100">
+            <p>Total Students Enrolled</p>
+            <strong>{{ metrics.students }}</strong>
+        </article>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <article class="card metric-card h-100">
+            <p>Total Quizzes Taken</p>
+            <strong>{{ metrics.quizzes }}</strong>
+        </article>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <article class="card metric-card h-100">
+            <p>Class Average</p>
+            <strong>{% if metrics.average is not none %}{{ "%.1f"|format(metrics.average) }}%{% else %}—{% endif %}</strong>
+            {% if metrics.average is none %}<span class="muted">No quiz results yet</span>{% endif %}
+        </article>
+    </div>
+</section>
+
+<section class="card student-panel teacher-performance-chart">
+    <div class="section-heading">
+        <div><p class="eyebrow">Class insights</p><h2>Average performance by module</h2></div>
+    </div>
+    {% if module_chart_scores %}
+        <div class="chart-frame"><canvas id="teacher-module-chart" aria-label="Average score by module chart"></canvas></div>
+    {% else %}
+        <div class="dashboard-empty"><strong>No completed quiz results yet</strong><p>Module performance will appear when students complete quizzes.</p></div>
+    {% endif %}
+</section>
+
+<section class="module-dashboard-grid" aria-label="Module question review">
+    {% for module_card in module_cards %}
+        <a class="card module-summary-card" href="{{ url_for('teacher_module_questions', module_number=module_card.module_number) }}">
+            <div class="module-summary-heading">
+                <h2><span class="module-number">{{ module_card.module_number }}</span>Module {{ module_card.module_number }}</h2>
+                <span class="module-pdf-status">{{ "PDF Uploaded" if module_card.pdf_uploaded else "PDF Not Uploaded" }}</span>
+            </div>
+            <div class="module-summary-counts">
+                <span><strong class="module-count-number">{{ module_card.generated }}</strong> Total Unique Questions Generated</span>
+                <span><strong class="module-count-number">{{ module_card.approved }}</strong> Total Approved</span>
+            </div>
+            <span class="module-summary-link">Review this module &rarr;</span>
+        </a>
+    {% endfor %}
+</section>
+
+<section class="card notes-card dashboard-section">
+    <div class="section-heading">
+        <div>
+            <h2>Student progress</h2>
+            <p class="muted mb-0">Quiz results and topic progress for {{ subject }}.</p>
+        </div>
+    </div>
+    <div class="student-card-grid">
+        {% for student in students %}
+            <article class="student-card">
+                <div class="student-card-heading">
+                    <div>
+                        <h3>{{ student.name }}</h3>
+                    </div>
+                    {% if student.latest_attempt_id %}
+                        <a class="btn btn-sm btn-primary" href="{{ url_for('student_full_report', student_id=student.id, attempt_id=student.latest_attempt_id) }}">Latest {{ student.latest_attempt_status|title }} Attempt</a>
+                    {% else %}
+                        <span class="btn btn-sm btn-outline-secondary" aria-disabled="true">No Attempts Yet</span>
+                    {% endif %}
+                    {% if student.id in eligible_certificate_student_ids %}
+                        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('teacher_student_certificate', student_id=student.id, subject=subject) }}">Certificate</a>
+                    {% endif %}
+                </div>
+                <div class="student-card-details">
+                    <span>Total quizzes <strong>{{ student.total_quizzes }}</strong></span>
+                    <span>Average score <strong>{% if student.average_score is not none %}{{ "%.1f"|format(student.average_score) }}%{% else %}—{% endif %}</strong></span>
+                </div>
+                {% set student_modules = progress_by_student.get(student.id, []) %}
+                {% if student_modules %}
+                    <div class="student-attempt-history">
+                        {% for module_progress in student_modules %}
+                            <section class="student-module-progress">
+                                <h4>Module {{ module_progress.module_number }}</h4>
+                                <div class="attempt-comparison-list">
+                                    {% for attempt in module_progress.attempts %}
+                                        <div class="attempt-comparison">
+                                            <div class="attempt-bar-label">
+                                                <span>Attempt {{ attempt.attempt_number }} - Module {{ module_progress.module_number }}: Score {{ "%.1f"|format(attempt.score_percent) }}% - {{ attempt.score|int }}/{{ attempt.total }} - {{ attempt.date|format_datetime }}</span>
+                                                <strong>{{ "%.1f"|format(attempt.score_percent) }}%</strong>
+                                            </div>
+                                            <div class="attempt-progress-track" role="img" aria-label="Attempt {{ attempt.attempt_number }} score {{ "%.1f"|format(attempt.score_percent) }} percent">
+                                                <span style="width: {{ attempt.bar_width }}%"></span>
+                                            </div>
+                                            {% if attempt.improvement %}
+                                                <p class="attempt-improvement">{{ attempt.improvement.message }}</p>
+                                                {% if attempt.improvement.weak_topics_improved %}
+                                                    <p class="attempt-topic-note"><strong>Weak topics improved:</strong> {{ attempt.improvement.weak_topics_improved|join(", ") }}</p>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                <div class="attempt-topic-status">
+                                    <p><strong>Strong Topics Now:</strong>
+                                        {% if module_progress.latest_attempt.strong_topics %}
+                                            {% for item in module_progress.latest_attempt.strong_topics %}{{ item.topic }} ({{ "%.0f"|format(item.accuracy) }}%){% if not loop.last %}, {% endif %}{% endfor %}
+                                        {% else %}None identified yet{% endif %}
+                                    </p>
+                                    <p><strong>Weak Topics Still Need Practice:</strong>
+                                        {% if module_progress.latest_attempt.weak_topics %}
+                                            {% for item in module_progress.latest_attempt.weak_topics %}{{ item.topic }} ({{ "%.0f"|format(item.accuracy) }}%){% if not loop.last %}, {% endif %}{% endfor %}
+                                        {% else %}None identified{% endif %}
+                                    </p>
+                                </div>
+                            </section>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+                <a class="student-progress-link" href="{{ url_for('student_progress', student_id=student.id) }}">View progress</a>
+            </article>
+        {% else %}
+            <p class="empty-state">No students registered yet.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% if module_chart_scores %}
+<script>
+    new Chart(document.getElementById("teacher-module-chart"), {
+        type: "bar",
+        data: {
+            labels: {{ module_chart_labels|tojson }},
+            datasets: [{
+                label: "Class average",
+                data: {{ module_chart_scores|tojson }},
+                backgroundColor: "rgba(105, 56, 211, 0.78)",
+                borderRadius: 9,
+                maxBarThickness: 54
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {beginAtZero: true, max: 100, ticks: {callback: (value) => value + "%"}},
+                x: {grid: {display: false}}
+            },
+            plugins: {legend: {display: false}}
+        }
+    });
+</script>
+{% endif %}
+
+{% endblock %}

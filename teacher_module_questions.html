@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Module {{ module_number }} Questions | Adaptive Quiz{% endblock %}
+{% block main_class %}container dashboard-container{% endblock %}
+
+{% block content %}
+<section class="dashboard-heading">
+    <div>
+        <p class="eyebrow">AI QUESTION REVIEW - {{ subject }}</p>
+        <h1>Module {{ module_number }}</h1>
+        <p class="muted mb-0">Only PDF-generated questions from this subject and module are shown.</p>
+    </div>
+    <div class="dashboard-actions module-question-actions">
+        <form method="post" action="{{ url_for('publish_module_questions', module_number=module_number) }}">
+            <button class="btn module-question-action" type="submit"><span aria-hidden="true">✓</span> Approve All &amp; Publish Module Quiz</button>
+        </form>
+        <a class="btn module-question-action" href="{{ url_for('upload_pdf') }}">Upload another module PDF</a>
+        <a class="btn module-question-action" href="{{ url_for('teacher_dashboard') }}">Back to dashboard</a>
+    </div>
+</section>
+
+<section class="card notes-card">
+    <div class="section-heading">
+        <div>
+            <h2>Module {{ module_number }} PDFs</h2>
+            <p class="muted mb-0">Each uploaded file is stored separately.</p>
+        </div>
+    </div>
+    {% if pdfs %}
+        <ul class="note-list">
+            {% for pdf in pdfs %}
+                <li>
+                    <span>{{ pdf.pdf_filename.split('_', 1)[1] if '_' in pdf.pdf_filename else pdf.pdf_filename }} · {{ pdf.upload_date|format_datetime }}</span>
+                    <span class="note-actions">
+                        <a href="{{ url_for('teacher_pdf', note_id=pdf.id) }}" target="_blank" rel="noopener">View PDF</a>
+                        <a href="{{ url_for('teacher_pdf', note_id=pdf.id, download=1) }}">Download</a>
+                    </span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty-state">No PDF has been uploaded for this module yet.</p>
+    {% endif %}
+</section>
+
+{% if figure_previews %}
+    <section class="card teacher-figure-preview">
+        <h2>PDF Figure Preview</h2>
+        <div class="teacher-figure-preview-grid">
+            {% for figure in figure_previews %}
+                <article>
+                    <h3>Figure {{ figure.figure_number }} - {{ figure.figure_caption }}</h3>
+                    {% if figure.image_path %}
+                        <img src="{{ url_for('static', filename=figure.image_path) }}"
+                             alt="Figure {{ figure.figure_number }} - {{ figure.figure_caption }}">
+                    {% else %}
+                        <p class="muted">No figure image was extracted. {{ figure.figure_text }}</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+{% endblock %}

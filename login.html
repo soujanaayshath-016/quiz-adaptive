@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Log in | Adaptive Quiz{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block main_class %}container auth-container{% endblock %}
+
+{% block content %}
+<section class="card">
+    <p class="eyebrow">Welcome back</p>
+    <h1>{% if selected_role == "teacher" %}Teacher login{% elif selected_role == "student" %}Student login{% else %}Sign in to learn{% endif %}</h1>
+    <p class="muted">Continue your learning journey with Quiz Adaptive.</p>
+    <form method="post" autocomplete="off">
+        {% if selected_role %}
+            <input type="hidden" name="role" value="{{ selected_role }}">
+        {% else %}
+            <label for="role">Account type</label>
+            <select id="role" name="role" required>
+                <option value="">Choose account type</option>
+                <option value="student">Student</option>
+                <option value="teacher">Teacher</option>
+            </select>
+        {% endif %}
+
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="off" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+        <button class="btn btn-primary theme-button" type="submit">Sign in</button>
+    </form>
+    <p class="form-footer"><a href="{{ url_for('forgot_password') }}">Forgot password?</a></p>
+    <p class="form-footer">New here? <a href="{{ url_for('register', role='student') }}">Create a student account</a>.</p>
+    <div class="auth-role-links">
+        {% if selected_role != "student" %}<a href="{{ url_for('login', role='student') }}">Student login</a>{% endif %}
+        {% if selected_role != "teacher" %}<a href="{{ url_for('login', role='teacher') }}">Teacher login</a>{% endif %}
+    </div>
+</section>
+{% endblock %}

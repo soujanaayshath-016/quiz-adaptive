@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Register | Adaptive Quiz{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block main_class %}container auth-container{% endblock %}
+
+{% block content %}
+<section class="card">
+    <p class="eyebrow">Start learning</p>
+    <h1>Create your account</h1>
+    <p class="muted">Join Quiz Adaptive and make every practice session count.</p>
+    <form method="post" autocomplete="off">
+        <label for="role">Account type</label>
+        <select id="role" name="role" required>
+            <option value="">Choose account type</option>
+            <option value="student" {% if selected_role == "student" %}selected{% endif %}>Student</option>
+            <option value="teacher" {% if selected_role == "teacher" %}selected{% endif %}>Teacher</option>
+        </select>
+
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" autocomplete="name" required>
+
+        <div class="student-fields" hidden>
+            <label for="usn">USN</label>
+            <input id="usn" name="usn" type="text">
+
+            <label for="branch">Branch</label>
+            <input id="branch" name="branch" type="text">
+
+            <label for="semester">Semester</label>
+            <input id="semester" name="semester" type="number" min="1">
+        </div>
+
+        <div class="teacher-fields" hidden>
+            <label for="staff_id">Staff ID</label>
+            <input id="staff_id" name="staff_id" type="text">
+
+            <label for="subject_handling">Subject handling</label>
+            <select id="subject_handling" name="subject_handling">
+                <option value="">Choose a subject</option>
+                {% for subject in subjects %}
+                    <option value="{{ subject }}">{{ subject }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="off" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required>
+
+        <button class="btn btn-primary theme-button" type="submit">Create account</button>
+    </form>
+    <p class="form-footer">Already registered? <a href="{{ url_for('login') }}">Log in</a>.</p>
+</section>
+<script>
+    const roleSelect = document.getElementById("role");
+    const studentFields = document.querySelector(".student-fields");
+    const teacherFields = document.querySelector(".teacher-fields");
+
+    function updateRegistrationFields() {
+        const isStudent = roleSelect.value === "student";
+        const isTeacher = roleSelect.value === "teacher";
+        studentFields.hidden = !isStudent;
+        teacherFields.hidden = !isTeacher;
+        studentFields.querySelectorAll("input").forEach((input) => {
+            input.required = isStudent;
+        });
+        teacherFields.querySelectorAll("input, select").forEach((input) => {
+            input.required = isTeacher;
+        });
+    }
+
+    roleSelect.addEventListener("change", updateRegistrationFields);
+    updateRegistrationFields();
+</script>
+{% endblock %}

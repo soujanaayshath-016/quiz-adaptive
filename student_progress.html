@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Student Progress | Adaptive Quiz{% endblock %}
+{% block main_class %}container dashboard-container{% endblock %}
+
+{% block content %}
+<section class="dashboard-heading">
+    <div>
+        <p class="eyebrow">Student progress · {{ subject }}</p>
+        <h1>{{ student.name }}</h1>
+        <p class="muted mb-0">{{ student.usn or student.email }}</p>
+    </div>
+    <a class="btn btn-outline-primary" href="{{ url_for('teacher_dashboard') }}">Back to dashboard</a>
+</section>
+
+<div class="progress-grid">
+    <section class="card progress-card topic-progress">
+        <div class="section-heading">
+            <div>
+                <h2>Quiz history — {{ subject }}</h2>
+                <p class="muted mb-0">All completed attempts, grouped by module, with score changes and topic progress.</p>
+            </div>
+        </div>
+        {% if progress_modules %}
+            <div class="progress-module-list">
+                {% for module_progress in progress_modules %}
+                    <section class="progress-module-card">
+                        <h3>Module {{ module_progress.module_number }}</h3>
+                        <div class="attempt-comparison-list">
+                            {% for attempt in module_progress.attempts %}
+                                <article class="attempt-comparison">
+                                    <div class="attempt-bar-label">
+                                        <span>Attempt {{ attempt.attempt_number }} — {{ attempt.date|format_datetime }} — {{ attempt.score|int }}/{{ attempt.total }}</span>
+                                        <strong>{{ "%.1f"|format(attempt.score_percent) }}%</strong>
+                                    </div>
+                                    <div class="attempt-progress-track" role="img" aria-label="Attempt {{ attempt.attempt_number }} score {{ "%.1f"|format(attempt.score_percent) }} percent">
+                                        <span style="width: {{ attempt.bar_width }}%"></span>
+                                    </div>
+                                    <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('student_full_report', student_id=student.id, attempt_id=attempt.id) }}">View Full Report</a>
+                                    {% if attempt.improvement %}
+                                        <p class="attempt-improvement">{{ attempt.improvement.message }}</p>
+                                        {% if attempt.improvement.weak_topics_improved %}
+                                            <p class="attempt-topic-note"><strong>Weak topics improved:</strong> {{ attempt.improvement.weak_topics_improved|join(", ") }}</p>
+                                        {% endif %}
+                                    {% endif %}
+                                </article>
+                            {% endfor %}
+                        </div>
+                        <div class="attempt-topic-status">
+                            <p><strong>Strong Topics Now:</strong>
+                                {% if module_progress.latest_attempt.strong_topics %}
+                                    {% for item in module_progress.latest_attempt.strong_topics %}{{ item.topic }} ({{ "%.0f"|format(item.accuracy) }}%){% if not loop.last %}, {% endif %}{% endfor %}
+                                {% else %}None identified yet{% endif %}
+                            </p>
+                            <p><strong>Weak Topics Still Need Practice:</strong>
+                                {% if module_progress.latest_attempt.weak_topics %}
+                                    {% for item in module_progress.latest_attempt.weak_topics %}{{ item.topic }} ({{ "%.0f"|format(item.accuracy) }}%){% if not loop.last %}, {% endif %}{% endfor %}
+                                {% else %}None identified{% endif %}
+                            </p>
+                        </div>
+                    </section>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="muted">No quizzes completed for this subject yet.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

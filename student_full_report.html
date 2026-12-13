@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Student Full Report | Adaptive Quiz{% endblock %}
+{% block main_class %}container dashboard-container{% endblock %}
+
+{% block content %}
+<section class="dashboard-heading">
+    <div>
+        <p class="eyebrow">Student Full Report · {{ subject }}</p>
+        <h1>{{ student.name }}{% if student.usn %} · {{ student.usn }}{% endif %}</h1>
+        {% if not attempt %}
+            <p class="muted mb-0">No quiz attempts are available for this subject.</p>
+        {% elif not attempt.completed %}
+            <p class="muted mb-0">This quiz attempt is incomplete. The report shows answers submitted so far.</p>
+        {% endif %}
+    </div>
+    <a class="btn btn-outline-primary" href="{{ url_for('teacher_dashboard') }}">Back to dashboard</a>
+</section>
+
+{% if attempts %}
+    <section class="card report-summary-card">
+        <div class="report-toolbar">
+            <div class="report-downloads">
+                <a class="btn btn-outline-primary" href="{{ url_for('download_student_report', student_id=student.id, report_format='pdf', attempt_id=attempt.id, filter=answer_filter) }}">Download PDF</a>
+                <a class="btn btn-outline-primary" href="{{ url_for('download_student_report', student_id=student.id, report_format='csv', attempt_id=attempt.id, filter=answer_filter) }}">Download CSV</a>
+            </div>
+        </div>
+
+        <div class="report-metrics">
+            <div><span>Total</span><strong>{{ attempt.total }}</strong></div>
+            <div><span>Correct</span><strong>{{ correct_count }}</strong></div>
+            <div><span>Wrong</span><strong>{{ wrong_count }}</strong></div>
+            <div class="report-score-metric"><span>Score</span><strong>{{ "%.1f"|format(attempt.score * 100 / attempt.total if attempt.total else 0) }}%</strong></div>
+        </div>
+
+        <div class="report-topic-summary">
+            <div>
+                <h2>Strong topics</h2>
+                {% if strong_topics %}
+                    <p class="topic-pill-list">{% for item in strong_topics %}<span class="topic-pill topic-pill-strong">{{ item.topic }} ({{ "%.0f"|format(item.accuracy) }}%)</span>{% endfor %}</p>
+                {% else %}<p class="muted">No strong topics identified.</p>{% endif %}
+            </div>
+            <div>
+                <h2>Weak topics</h2>
+                {% if weak_topics %}
+                    <p class="topic-pill-list">{% for item in weak_topics %}<span class="topic-pill topic-pill-weak">{{ item.topic }} ({{ "%.0f"|format(item.accuracy) }}%)</span>{% endfor %}</p>
+                {% else %}<p class="muted">No weak topics identified.</p>{% endif %}
+            </div>
+        </div>
+        {% if cheating_count %}
+            <p class="report-cheating-notice">Quiz restrictions triggered {{ cheating_count }} time(s).</p>
+        {% endif %}
+    </section>
+
+    <section class="card report-answers-card">
+        <div class="section-heading">
+            <div>
+                <h2>Question-by-question answers</h2>
+                <p class="muted mb-0">Showing {{ answers|length }} of {{ attempt.total }} answers.</p>
+            </div>
+            <div class="report-filters" aria-label="Filter answers">
+                {% for value, label in [('all', 'All'), ('wrong', 'Wrong only'), ('correct', 'Correct only')] %}
+                    <a class="btn btn-sm {% if answer_filter == value %}btn-primary{% else %}btn-outline-primary{% endif %}"
+                       href="{{ url_for('student_full_report', student_id=student.id, attempt_id=attempt.id, filter=value) }}">{{ label }}</a>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="report-question-list">
+            {% for answer in answers %}
+                <article class="report-question {% if answer.is_correct %}report-answer-correct{% else %}report-answer-wrong{% endif %}">
+                    <div class="report-question-heading">
+                        <h3>Q{{ answer.question_number or loop.index }}. {{ answer.question_text }}</h3>
+                        <strong class="{% if answer.is_correct %}status-correct{% else %}status-wrong{% endif %}">
+                            {{ "CORRECT" if answer.is_correct else "WRONG" }}
+                        </strong>
+                    </div>
+                    <p class="report-selected-answer"><strong>Her Answer:</strong> {{ answer.student_selected_option or "No answer" }}</p>
+                    <p class="report-correct-answer"><strong>Correct Answer:</strong> {{ answer.correct_option }}</p>
+                    <small class="muted">{{ answer.topic }}</small>
+                </article>
+            {% else %}
+                <p class="muted">No answers match this filter.</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+{% endblock %}

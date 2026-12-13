@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}{% if teacher_dashboard %}Teacher Dashboard{% else %}Home{% endif %} | Adaptive Quiz{% endblock %}
+
+{% block content %}
+{% if access_denied %}
+    <section class="card">
+        <h1>Access Denied</h1>
+        <p>Your student account does not have access to the teacher dashboard.</p>
+        <a class="button-link" href="{{ url_for('home') }}">Return home</a>
+    </section>
+{% else %}
+    <section class="card welcome-card">
+        {% if teacher_dashboard %}
+            <p class="eyebrow">Teacher dashboard</p>
+        {% else %}
+            <p class="eyebrow">Your account</p>
+        {% endif %}
+        <h1>Hello, {{ current_user.name }}!</h1>
+        <p>You are logged in as a {{ current_user.role }}.</p>
+        {% if current_user.role == "teacher" %}
+            <a class="button-link" href="{{ url_for('teacher_dashboard') }}">Open teacher dashboard</a>
+        {% else %}
+            <a class="button-link" href="{{ url_for('student_subjects') }}">Browse subjects and take quizzes</a>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Exam Mode | Adaptive Quiz{% endblock %}
+{% block body_class %}quiz-mode{% endblock %}
+{% block main_class %}container quiz-container{% endblock %}
+
+{% block content %}
+<div id="pointsPopup" style="display:none; position:fixed; top:40%; left:50%; transform:translate(-50%,-50%); background:white; padding:30px; border-radius:15px; text-align:center; box-shadow:0 0 20px black; z-index:999;">
+  <h2 id="pointsText"></h2>
+  <button id="pointsPopupContinue" type="button" style="background:orange; color:white; padding:10px 20px; border:none; border-radius:8px;">Continue</button>
+</div>
+<p style="text-align:right; font-weight:bold;">⭐ Points: <span id="myPoints">{{ state.total_points }}</span></p>
+<script>
+    let myPoints = {{ state.total_points }};
+</script>
+<div class="quiz-watermark" aria-hidden="true">
+    {% for row in range(8) %}<span class="watermark-line"></span>{% endfor %}
+</div>
+<div id="quiz-warning" class="quiz-warning" role="status" aria-live="assertive"></div>
+<div id="screenshot-overlay" class="screenshot-overlay" aria-live="assertive">
+    <strong>Screenshot Not Allowed</strong>
+</div>
+<section class="card quiz-card">
+    <div class="quiz-heading">
+        <div>
+            <p class="eyebrow">Exam Mode · {{ state.subject }} · Module {{ state.module_number }}</p>
+            <h1 class="quiz-question-counter">Q {{ question_number }} / 50</h1>
+        </div>
+    </div>
+    <div class="quiz-progress-wrap">
+        <div class="quiz-progress" role="progressbar" aria-label="Quiz progress"
+             aria-valuemin="0" aria-valuemax="50" aria-valuenow="{{ question_number }}">
+            <span style="width: {{ ((question_number) * 100 / 50)|int }}%"></span>
+        </div>
+        <span class="quiz-progress-label">{{ ((question_number) * 100 / 50)|int }}% complete</span>
+    </div>
+    {% if state.improvement_quiz %}
+        <div class="quiz-improvement-note">
+            <strong>This is your Improvement Quiz.</strong>
+            {% if state.focus_topics %}
+                <span>Focused on your Weak Topics: {{ state.focus_topics|join(", ") }}.</span>
+                {% if state.focus_question_count < 35 %}
+                    <span>Available questions from these topics are prioritized; other module questions or prior questions fill remaining slots.</span>
+                {% endif %}
+            {% else %}
+                <span>No weak topics were identified in your last attempt, so this quiz checks the full module.</span>
+            {% endif %}
+            {% if state.repeated_question_count %}
+                <strong>{{ state.repeated_question_count }} question{% if state.repeated_question_count != 1 %}s{% endif %} repeated from previous attempts.</strong>
+            {% else %}
+                <strong>All new questions!</strong>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if feedback %}
+        <div class="quiz-feedback {% if feedback.correct %}feedback-correct{% else %}feedback-incorrect{% endif %}">
+            <strong>{{ feedback.message }}</strong>
+            {% if feedback.show_support %}
+                <p class="mb-1"><strong>Correct answer:</strong> {{ feedback.correct_answer }}</p>
+                <p class="mb-0"><strong>Explanation:</strong> {{ feedback.explanation }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <p class="question-topic">
+        {{ question.topic }}
+        <span>{{ question.difficulty }}</span>
+        <span>{{ question.question_type|title }}</span>
+    </p>
+    {% if question.figure_caption or question.figure_number %}
+        <aside class="quiz-figure-box">
+            <strong>Figure: {{ question.figure_caption or ("Figure " ~ question.figure_number) }}{% if question.figure_page %} (PDF Page {{ question.figure_page }}){% endif %}</strong>
+            {% if question.figure_image_path %}
+                <img class="quiz-figure-image" src="{{ url_for('static', filename=question.figure_image_path) }}"
+                     alt="Figure {{ question.figure_number }} - {{ question.figure_caption }}">
+            {% endif %}
+            {% if question.figure_text %}<p>{{ question.figure_text }}</p>{% endif %}
+        </aside>
+    {% endif %}
+    <h2 class="quiz-question {% if question.question_type == 'code' %}code-question{% endif %}">Q{{ question_number }}. {{ question.question|clean_question_prefix }}</h2>
+    <button id="hint-toggle" class="btn btn-outline-primary quiz-hint-toggle" type="button"
+            aria-expanded="false" aria-controls="question-hint">Show hint</button>
+    <p id="question-hint" class="quiz-hint" hidden>{{ question.explanation }}</p>
+    <form id="answer-form" method="post" action="{{ url_for('submit_quiz_answer') }}">
+        <fieldset {% if state.reviewing_question %}disabled{% endif %}>
+            <legend class="visually-hidden">Choose one answer</legend>
+            {% for option in options %}
+                <label class="quiz-option">
+                    <input type="radio" name="answer" value="{{ option.key }}" required
+                           {% if selected_answer == option.key %}checked{% endif %}>
+                    <span>Option {{ ['A', 'B', 'C', 'D'][loop.index0] }} - {{ option.text }}</span>
+                </label>
+            {% endfor %}
+        </fieldset>
+        <div class="quiz-navigation">
+            <button id="previous-question" class="btn btn-outline-primary" type="button"
+                    {% if state.asked_ids.index(state.current_question_id) == 0 %}disabled{% endif %}>Previous</button>
+            {% if state.reviewing_question %}
+                <button id="next-question" class="btn btn-primary theme-button" type="button">Next</button>
+            {% else %}
+                <button type="submit">{% if state.asked_ids|length == 50 %}Submit quiz{% else %}Submit answer{% endif %}</button>
+            {% endif %}
+        </div>
+    </form>
+</section>
+<script>
+    const answerForm = document.getElementById("answer-form");
+    const quizWarning = document.getElementById("quiz-warning");
+    const screenshotOverlay = document.getElementById("screenshot-overlay");
+    const watermarkLines = document.querySelectorAll(".watermark-line");
+    const pointsPopup = document.getElementById("pointsPopup");
+    const pointsText = document.getElementById("pointsText");
+    const pointsPopupContinue = document.getElementById("pointsPopupContinue");
+    const cheatingLogUrl = {{ url_for('log_quiz_event')|tojson }};
+    const navigationUrl = {{ url_for('navigate_quiz_question')|tojson }};
+    let tabChanges = 0;
+    let nextQuizUrl = null;
+
+    function showPointsPopup(message, nextUrl) {
+        pointsText.textContent = message;
+        nextQuizUrl = nextUrl;
+        pointsPopup.style.display = "block";
+    }
+
+    function addPoints(totalPoints, nextUrl) {
+        myPoints = totalPoints;
+        document.getElementById("myPoints").textContent = myPoints;
+        showPointsPopup("Correct! +10 Points", nextUrl);
+    }
+
+    function navigateQuestion(direction) {
+        const formData = new FormData();
+        formData.append("direction", direction);
+        fetch(navigationUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {"X-Requested-With": "XMLHttpRequest"},
+            body: formData
+        }).then((response) => {
+            if (!response.ok) {
+                throw new Error("Unable to navigate to that question.");
+            }
+            return response.json();
+        }).then((result) => {
+            window.location.assign(result.next_url);
+        }).catch((error) => {
+            quizWarning.textContent = error.message;
+        });
+    }
+
+    document.getElementById("hint-toggle").addEventListener("click", (event) => {
+        const hint = document.getElementById("question-hint");
+        const isHidden = hint.hidden;
+        hint.hidden = !isHidden;
+        event.currentTarget.setAttribute("aria-expanded", String(isHidden));
+        event.currentTarget.textContent = isHidden ? "Hide hint" : "Show hint";
+    });
+    document.getElementById("previous-question").addEventListener("click", () => {
+        navigateQuestion("previous");
+    });
+    const nextQuestionButton = document.getElementById("next-question");
+    if (nextQuestionButton) {
+        nextQuestionButton.addEventListener("click", () => {
+            navigateQuestion("next");
+        });
+    }
+    pointsPopupContinue.addEventListener("click", () => {
+        pointsPopup.style.display = "none";
+        if (nextQuizUrl) {
+            window.location.assign(nextQuizUrl);
+        }
+    });
+
+    answerForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submitButton = answerForm.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        quizWarning.textContent = "";
+        try {
+            const response = await fetch(answerForm.action, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {"X-Requested-With": "XMLHttpRequest"},
+                body: new FormData(answerForm)
+            });
+            if (!response.ok) {
+                throw new Error("Your answer could not be submitted.");
+            }
+            const result = await response.json();
+            if (result.correct) {
+                addPoints(result.total_points, result.next_url);
+            } else {
+                showPointsPopup("Wrong Answer! No Points", result.next_url);
+            }
+        } catch (error) {
+            quizWarning.textContent = error.message;
+            submitButton.disabled = false;
+        }
+    });
+
+    function updateWatermark() {
+        const now = new Date();
+        const hour = now.getHours() % 12 || 12;
+        const minute = String(now.getMinutes()).padStart(2, "0");
+        const period = now.getHours() >= 12 ? "PM" : "AM";
+        const dateTime = now.getFullYear() + "-"
+            + String(now.getMonth() + 1).padStart(2, "0") + "-"
+            + String(now.getDate()).padStart(2, "0") + ", "
+            + hour + ":" + minute + " " + period;
+        const label = {{ (student_name ~ ' · ' ~ (usn or 'No USN'))|tojson }}
+            + " · " + dateTime;
+        watermarkLines.forEach((line) => {
+            line.textContent = label;
+        });
+    }
+
+    function recordQuizEvent(eventType) {
+        return fetch(cheatingLogUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({event: eventType})
+        }).then((response) => {
+            if (!response.ok) {
+                throw new Error("Quiz event could not be recorded.");
+            }
+            return response.json();
+        });
+    }
+
+    document.addEventListener("contextmenu", (event) => event.preventDefault());
+    document.addEventListener("selectstart", (event) => event.preventDefault());
+    document.addEventListener("dragstart", (event) => event.preventDefault());
+    ["copy", "cut", "paste"].forEach((eventName) => {
+        document.addEventListener(eventName, (event) => event.preventDefault());
+    });
+    document.addEventListener("keydown", (event) => {
+        const key = event.key.toLowerCase();
+        if ((event.ctrlKey || event.metaKey) && ["c", "v", "x", "p", "s"].includes(key)) {
+            event.preventDefault();
+        }
+        if (event.key === "PrintScreen" || event.code === "PrintScreen") {
+            event.preventDefault();
+            screenshotOverlay.classList.add("is-visible");
+            recordQuizEvent("screenshot_attempt").catch(() => {
+                quizWarning.textContent = "Screenshot attempt could not be recorded.";
+            });
+            window.setTimeout(() => {
+                screenshotOverlay.classList.remove("is-visible");
+                quizWarning.textContent = "Screenshot Not Allowed";
+                window.setTimeout(() => {
+                    quizWarning.textContent = "";
+                }, 2500);
+            }, 2000);
+        }
+    });
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+            return;
+        }
+        tabChanges += 1;
+        recordQuizEvent("tab_change").then((result) => {
+            quizWarning.textContent = "Warning: Please stay on the quiz page. Tab changes are recorded.";
+        }).catch(() => {
+            quizWarning.textContent = "Quiz tab change could not be recorded.";
+        });
+    });
+
+    updateWatermark();
+</script>
+{% endblock %}

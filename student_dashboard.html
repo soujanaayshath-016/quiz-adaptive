@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard | Quiz Adaptive{% endblock %}
+{% block body_class %}student-dashboard-page{% endblock %}
+{% block main_class %}container dashboard-container student-dashboard{% endblock %}
+
+{% block content %}
+<section class="dashboard-heading student-welcome">
+    <div>
+        <p class="eyebrow">Your learning dashboard</p>
+        <h1>Welcome back, {{ student.name.split(' ')[0] }} <span aria-hidden="true">✦</span></h1>
+        <p class="muted mb-0">A little practice today can make a big difference tomorrow.</p>
+    </div>
+    <a class="btn btn-primary theme-button" href="{{ url_for('student_subjects') }}">Explore subjects</a>
+</section>
+
+<section class="student-profile-strip">
+    <div class="student-avatar" aria-hidden="true">{{ student.name[:1]|upper }}</div>
+    <div><span class="muted">STUDENT PROFILE</span><strong>{{ student.name }}</strong></div>
+    {% if student.usn %}<div><span class="muted">USN</span><strong>{{ student.usn }}</strong></div>{% endif %}
+    {% if student.branch %}<div><span class="muted">BRANCH</span><strong>{{ student.branch }}</strong></div>{% endif %}
+    {% if student.semester %}<div><span class="muted">SEMESTER</span><strong>{{ student.semester }}</strong></div>{% endif %}
+</section>
+
+<section class="student-metric-grid" aria-label="Your learning summary">
+    <article class="student-metric-card"><span class="metric-icon">▣</span><div><span>Quizzes attempted</span><strong>{{ total_quizzes }}</strong></div></article>
+    <article class="student-metric-card"><span class="metric-icon">◉</span><div><span>Average score</span><strong>{% if average_score is not none %}{{ average_score }}%{% else %}—{% endif %}</strong></div></article>
+    <article class="student-metric-card"><span class="metric-icon">✦</span><div><span>Total points</span><strong>{{ total_points }}</strong></div></article>
+    <article class="student-metric-card"><span class="metric-icon">↗</span><div><span>Learning level</span><strong class="metric-level">{{ learning_level }}</strong></div></article>
+</section>
+
+<div class="student-dashboard-grid">
+    <section class="card student-panel subject-progress-panel">
+        <div class="section-heading">
+            <div><p class="eyebrow">Your study plan</p><h2>Subject progress</h2></div>
+            <a class="text-link" href="{{ url_for('student_subjects') }}">View all subjects →</a>
+        </div>
+        <div class="subject-progress-list">
+            {% for subject in subjects %}
+                {% set progress = progress_by_subject[subject] %}
+                <article class="subject-progress-item">
+                    <div class="subject-progress-heading">
+                        <div><strong>{{ subject }}</strong><span>{{ progress.completed_modules }}/5 modules completed</span></div>
+                        <b>{% if progress.average_score is not none %}{{ progress.average_score }}%{% else %}New{% endif %}</b>
+                    </div>
+                    <div class="subject-progress-track" role="img" aria-label="{{ subject }}: {{ progress.progress }} percent of modules completed">
+                        <span style="width: {{ progress.progress }}%"></span>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="card student-panel performance-panel">
+        <div class="section-heading"><div><p class="eyebrow">Your results</p><h2>Performance trend</h2></div></div>
+        {% if chart_scores %}
+            <div class="chart-frame"><canvas id="performance-chart" aria-label="Recent quiz scores chart"></canvas></div>
+        {% else %}
+            <div class="dashboard-empty"><span class="empty-icon">◌</span><strong>Your progress chart starts here</strong><p>Complete a quiz to see your score trend.</p><a class="text-link" href="{{ url_for('student_subjects') }}">Choose a subject →</a></div>
+        {% endif %}
+    </section>
+</div>
+
+<div class="student-dashboard-grid student-dashboard-lower">
+    <section class="card student-panel topic-panel">
+        <div class="section-heading"><div><p class="eyebrow">Personalized insights</p><h2>Strong &amp; weak topics</h2></div></div>
+        {% if strong_topics or weak_topics %}
+            <div class="topic-insight-columns">
+                <div><h3 class="topic-heading-strong">Doing well</h3>
+                    {% for topic in strong_topics %}<div class="topic-insight"><span>{{ topic.topic }}</span><strong>{{ topic.accuracy }}%</strong></div>{% else %}<p class="muted">Keep practicing to identify strengths.</p>{% endfor %}
+                </div>
+                <div><h3 class="topic-heading-weak">More practice</h3>
+                    {% for topic in weak_topics %}<div class="topic-insight"><span>{{ topic.topic }}</span><strong>{{ topic.accuracy }}%</strong></div>{% else %}<p class="muted">No weak topics identified yet.</p>{% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <div class="dashboard-empty"><strong>Insights will appear as you practice</strong><p>Topic trends are based on your submitted answers.</p></div>
+        {% endif %}
+        <div class="recommendation-callout"><span class="feature-icon">✦</span><div><strong>Recommended next step</strong><p>{% if weak_topics %}Practice another quiz to strengthen {{ weak_topics[0].topic }}.{% else %}Start a quiz to get a personalized practice recommendation.{% endif %}</p></div><a class="text-link" href="{{ url_for('student_subjects') }}">Find a quiz →</a></div>
+    </section>
+
+    <section class="card student-panel recent-panel">
+        <div class="section-heading"><div><p class="eyebrow">Keep your momentum</p><h2>Recent quiz history</h2></div></div>
+        {% if recent_attempts %}
+            <div class="recent-attempt-list">
+                {% for attempt in recent_attempts %}
+                    <article class="recent-attempt">
+                        <span class="recent-attempt-mark" aria-hidden="true">{% if attempt.completed %}✓{% else %}…{% endif %}</span>
+                        <div><strong>{{ attempt.subject }}</strong><span>Module {{ attempt.module_number }} · {{ attempt.date|format_datetime }}</span></div>
+                        {% if attempt.completed %}<b>{{ attempt.score_percent }}%</b>{% else %}<span class="status-pending">In progress</span>{% endif %}
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="dashboard-empty"><strong>No quiz attempts yet</strong><p>Your completed quizzes will appear here.</p><a class="text-link" href="{{ url_for('student_subjects') }}">Start learning →</a></div>
+        {% endif %}
+    </section>
+</div>
+
+<section class="card student-panel certificate-panel">
+    <div class="section-heading"><div><p class="eyebrow">Celebrate your progress</p><h2>Certificates</h2></div></div>
+    <div class="certificate-progress-grid">
+        {% for subject in subjects %}
+            {% set certificate = certificate_progress[subject] %}
+            <article class="certificate-progress-card">
+                <span class="certificate-small-icon">✧</span>
+                <div><strong>{{ subject }}</strong><span>{{ certificate.overall_percent }}% overall · {{ "All modules complete" if certificate.all_modules_complete else "Complete all five modules" }}</span></div>
+                {% if certificate.eligible %}
+                    <a class="btn btn-sm btn-primary theme-button" href="{{ url_for('student_certificate', subject=subject) }}">View certificate</a>
+                {% else %}
+                    <span class="certificate-locked">In progress</span>
+                {% endif %}
+            </article>
+        {% endfor %}
+    </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% if chart_scores %}
+<script>
+    new Chart(document.getElementById("performance-chart"), {
+        type: "line",
+        data: {
+            labels: {{ chart_labels|tojson }},
+            datasets: [{
+                label: "Quiz score",
+                data: {{ chart_scores|tojson }},
+                borderColor: "#6938D3",
+                backgroundColor: "rgba(105, 56, 211, 0.13)",
+                fill: true,
+                tension: 0.38,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {beginAtZero: true, max: 100, ticks: {callback: (value) => value + "%"}},
+                x: {grid: {display: false}}
+            },
+            plugins: {legend: {display: false}}
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}{% if selected_subject %}{{ selected_subject }} Modules{% else %}Subjects{% endif %} | Adaptive Quiz{% endblock %}
+{% block main_class %}container dashboard-container{% endblock %}
+
+{% block content %}
+<section class="dashboard-heading">
+    <div>
+        <p class="eyebrow">Student library</p>
+        {% if selected_subject %}
+            <h1>{{ selected_subject }} — Modules</h1>
+            <p class="muted mb-0">Complete each available module quiz to unlock the next module.</p>
+        {% else %}
+            <h1>Choose a Subject</h1>
+            <p class="muted mb-0">Select a subject to view its five module cards and quizzes.</p>
+            <p class="muted mb-0">5 learning modules with PDFs and adaptive quizzes for every subject.</p>
+        {% endif %}
+    </div>
+    {% if selected_subject %}
+        <a class="btn btn-outline-primary" href="{{ url_for('student_subjects') }}">All subjects</a>
+    {% endif %}
+</section>
+
+{% if selected_subject %}
+<div class="subject-module-page">
+    {% set subject = selected_subject %}
+    {% if certificate_progress %}
+        <section class="card certificate-progress">
+            <strong>
+                Your Overall: {{ certificate_progress.overall_percent }}% -
+                {% if certificate_progress.eligible %}Eligible for Certificate{% else %}Not yet eligible for Certificate{% endif %}
+            </strong>
+            {% if certificate_progress.eligible %}
+                <a class="btn btn-primary theme-button"
+                   href="{{ url_for('student_certificate', subject=subject) }}">View Certificate</a>
+            {% else %}
+                <p class="muted mb-0">
+                    {% if certificate_progress.all_modules_complete %}
+                        Improve your latest module scores to qualify.
+                    {% else %}
+                        Complete all five module quizzes to qualify.
+                    {% endif %}
+                </p>
+            {% endif %}
+        </section>
+    {% endif %}
+    <section class="card subject-card">
+        <div class="module-card-grid">
+            {% for module in range(1, 6) %}
+                {% set state = module_states[subject][module] %}
+                {% set module_notes = notes_by_subject[subject][module] %}
+                <article class="module-card {% if not state.unlocked %}module-locked{% endif %}">
+                    <div class="module-card-heading">
+                        <h3>Module {{ module }}</h3>
+                        {% if not state.has_pdf %}
+                            <span class="badge text-bg-secondary">Locked</span>
+                        {% elif not state.unlocked %}
+                            <span class="badge text-bg-warning">Locked</span>
+                        {% elif state.completed %}
+                            <span class="badge text-bg-success">Completed</span>
+                        {% else %}
+                            <span class="badge text-bg-light border text-dark">Unlocked</span>
+                        {% endif %}
+                    </div>
+
+                    {% if not state.has_pdf %}
+                        <p class="module-lock-message">Locked - Teacher will upload soon.</p>
+                    {% elif not state.unlocked %}
+                        <p class="module-lock-message">Complete Module {{ state.missing_previous }} quiz to unlock this module.</p>
+                    {% else %}
+                        <p class="module-ready-message">
+                            {% if state.completed %}Quiz completed. You can retake it.{% else %}Ready to study and take the quiz.{% endif %}
+                        </p>
+                    {% endif %}
+
+                    <div class="module-pdfs">
+                        <strong>Module {{ module }} PDFs</strong>
+                        {% if module_notes %}
+                            <ul class="note-list">
+                                {% for note in module_notes %}
+                                    <li>
+                                        <span>{{ note.pdf_filename.split('_', 1)[1] if '_' in note.pdf_filename else note.pdf_filename }}</span>
+                                        <span class="note-actions">
+                                            <a href="{{ url_for('student_pdf', note_id=note.id) }}" target="_blank" rel="noopener">View</a>
+                                            <a href="{{ url_for('student_pdf', note_id=note.id, download=1) }}">Download</a>
+                                        </span>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="empty-module">No PDF uploaded.</p>
+                        {% endif %}
+                    </div>
+
+                    <form class="module-quiz-form" method="post" action="{{ url_for('start_quiz') }}">
+                        <input type="hidden" name="subject" value="{{ subject }}">
+                        <input type="hidden" name="module_number" value="{{ module }}">
+                        {% if not state.unlocked or not state.question_count %}
+                            <button class="btn btn-primary theme-button" type="submit" disabled>Take Module {{ module }} Quiz</button>
+                            {% if state.unlocked and not state.question_count %}
+                                <small>No approved questions yet for Module {{ module }}. Teacher has not approved AI questions.</small>
+                            {% endif %}
+                        {% else %}
+                            <button class="btn btn-primary theme-button" type="submit">
+                                {% if state.completed %}Retake Module {{ module }} to Improve{% else %}Start Module {{ module }} Quiz{% endif %}
+                            </button>
+                        {% endif %}
+                    </form>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% else %}
+<div class="subject-grid">
+    {% for subject in subjects %}
+        <section class="card subject-card">
+            <h2>{{ subject }}</h2>
+            <a class="btn btn-primary theme-button" href="{{ url_for('student_subjects', subject=subject) }}">Open</a>
+        </section>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

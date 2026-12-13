@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz Adaptive – Smart Learning Platform{% endblock %}
+{% block body_class %}landing-page{% endblock %}
+{% block main_class %}landing-container{% endblock %}
+
+{% block content %}
+<section class="landing-hero">
+    <div class="hero-copy">
+        <p class="eyebrow">A smarter way to learn</p>
+        <h1>Learn Smarter,<br><span>Practice Better!</span></h1>
+        <p class="hero-description">
+            Build confidence with adaptive quizzes, meaningful feedback, and
+            progress insights that help every learner move forward.
+        </p>
+        <div class="hero-actions">
+            <a class="btn btn-primary theme-button" href="{{ url_for('register') }}">Get Started</a>
+            <a class="btn btn-outline-primary" href="#features">Learn More</a>
+        </div>
+        <div class="hero-trust"><span>✦</span> Learning that adapts to you</div>
+    </div>
+    <div class="hero-art" aria-label="Illustration of adaptive learning progress" role="img">
+        <div class="hero-orbit orbit-one"></div>
+        <div class="hero-orbit orbit-two"></div>
+        <div class="hero-learning-card">
+            <div class="learning-card-top"><span class="hero-icon">✦</span><span>YOUR LEARNING PATH</span></div>
+            <strong>Practice that fits you.</strong>
+            <div class="hero-progress-row"><span>Personalized questions</span><b>Ready</b></div>
+            <div class="hero-progress"><span></span></div>
+            <div class="hero-topic-row"><span class="topic-dot"></span><span>Difficulty adapts as you go</span><b>Active</b></div>
+        </div>
+        <div class="hero-floating hero-floating-score"><span>✧</span><strong>Progress tracked</strong><small>Every practice session</small></div>
+        <div class="hero-floating hero-floating-chart"><span>↗</span><strong>Practice at your pace</strong></div>
+    </div>
+</section>
+
+<section id="about" class="landing-about">
+    <p class="eyebrow">Made for progress</p>
+    <h2>Every practice session moves you forward.</h2>
+    <p>
+        Quiz Adaptive combines focused practice with useful performance
+        insights, so students know what to work on and teachers can see where
+        their class needs support.
+    </p>
+</section>
+
+<section id="features" class="landing-features">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">The platform</p>
+            <h2>Tools for better learning</h2>
+        </div>
+        <p class="muted mb-0">Practice with purpose, celebrate progress.</p>
+    </div>
+    <div class="feature-grid">
+        <article class="feature-card"><span class="feature-icon">↗</span><h3>Adaptive Questions</h3><p>Question difficulty responds to your answers to keep practice focused.</p></article>
+        <article class="feature-card"><span class="feature-icon">◷</span><h3>Track Your Progress</h3><p>See your quiz history, scores, and topic strengths in one place.</p></article>
+        <article class="feature-card"><span class="feature-icon">✦</span><h3>Instant Feedback</h3><p>Understand each result and keep building confidence as you learn.</p></article>
+        <article class="feature-card"><span class="feature-icon">♧</span><h3>Earn Certificates</h3><p>Celebrate completing all five modules with a subject certificate.</p></article>
+    </div>
+</section>
+
+<section class="landing-cta">
+    <div><p class="eyebrow">Ready when you are</p><h2>Make your next study session count.</h2></div>
+    <a class="btn btn-primary theme-button" href="{{ url_for('register') }}">Create your account</a>
+</section>
+{% endblock %}
